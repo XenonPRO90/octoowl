@@ -1,0 +1,159 @@
+# Prometheus Alert Rules for OctoOwl Bot
+# This file should be loaded into Prometheus/Alertmanager
+
+groups:
+  - name: octoowl_alerts
+    interval: 30s
+    rules:
+      # Bot is down
+      - alert: OctoOwlDown
+        expr: up{job="octoowl"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          component: bot
+        annotations:
+          summary: "OctoOwl bot is down"
+          description: "The OctoOwl bot has been down for more than 2 minutes."
+
+      # Bot health check failing
+      - alert: OctoOwlUnhealthy
+        expr: octoowl_health_status == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: bot
+        annotations:
+          summary: "OctoOwl bot is unhealthy"
+          description: "The OctoOwl bot health check has been failing for more than 5 minutes."
+
+      # High CPU usage
+      - alert: OctoOwlHighCPU
+        expr: octoowl_system_cpu_percent > 80
+        for: 10m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "OctoOwl bot has high CPU usage"
+          description: "CPU usage is above 80% for more than 10 minutes. Current value: {{ $value }}%"
+
+      # High memory usage
+      - alert: OctoOwlHighMemory
+        expr: octoowl_system_memory_percent > 85
+        for: 10m
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "OctoOwl bot has high memory usage"
+          description: "Memory usage is above 85% for more than 10 minutes. Current value: {{ $value }}%"
+
+      # Critical memory usage
+      - alert: OctoOwlCriticalMemory
+        expr: octoowl_system_memory_percent > 95
+        for: 2m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "OctoOwl bot has critical memory usage"
+          description: "Memory usage is above 95%. Current value: {{ $value }}%. Bot may crash soon!"
+
+      # Disk space low
+      - alert: OctoOwlLowDiskSpace
+        expr: octoowl_system_disk_percent > 80
+        for: 1h
+        labels:
+          severity: warning
+          component: system
+        annotations:
+          summary: "OctoOwl bot disk space is low"
+          description: "Disk usage is above 80%. Current value: {{ $value }}%"
+
+      # Critical disk space
+      - alert: OctoOwlCriticalDiskSpace
+        expr: octoowl_system_disk_percent > 90
+        for: 15m
+        labels:
+          severity: critical
+          component: system
+        annotations:
+          summary: "OctoOwl bot disk space is critically low"
+          description: "Disk usage is above 90%. Current value: {{ $value }}%. Immediate action required!"
+
+      # Database connection failing
+      - alert: OctoOwlDatabaseDown
+        expr: octoowl_database_status == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "OctoOwl bot cannot connect to database"
+          description: "Database connection has been failing for more than 5 minutes."
+
+      # Redis connection failing
+      - alert: OctoOwlRedisDown
+        expr: octoowl_redis_status == 0
+        for: 5m
+        labels:
+          severity: warning
+          component: redis
+        annotations:
+          summary: "OctoOwl bot cannot connect to Redis"
+          description: "Redis connection has been failing for more than 5 minutes."
+
+      # High error rate
+      - alert: OctoOwlHighErrorRate
+        expr: rate(octoowl_errors_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: bot
+        annotations:
+          summary: "OctoOwl bot has high error rate"
+          description: "Error rate is above 10 errors per minute for the last 5 minutes."
+
+      # Bot restarted recently
+      - alert: OctoOwlRestarted
+        expr: octoowl_uptime_seconds < 300
+        labels:
+          severity: info
+          component: bot
+        annotations:
+          summary: "OctoOwl bot was recently restarted"
+          description: "The bot has been running for less than 5 minutes. Uptime: {{ $value }} seconds"
+
+      # No activity for long time
+      - alert: OctoOwlNoActivity
+        expr: rate(octoowl_requests_total[1h]) == 0
+        for: 2h
+        labels:
+          severity: warning
+          component: bot
+        annotations:
+          summary: "OctoOwl bot has no activity"
+          description: "No requests received in the last 2 hours. Bot might not be working correctly."
+
+      # Process using too much memory
+      - alert: OctoOwlProcessMemoryHigh
+        expr: octoowl_process_memory_mb > 500
+        for: 15m
+        labels:
+          severity: warning
+          component: bot
+        annotations:
+          summary: "OctoOwl bot process memory is high"
+          description: "Process is using more than 500MB of memory. Current value: {{ $value }}MB"
+
+      # Too many threads
+      - alert: OctoOwlTooManyThreads
+        expr: octoowl_process_threads > 100
+        for: 10m
+        labels:
+          severity: warning
+          component: bot
+        annotations:
+          summary: "OctoOwl bot has too many threads"
+          description: "Process has more than 100 threads. Current value: {{ $value }}. Possible resource leak."

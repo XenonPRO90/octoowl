@@ -1,0 +1,50 @@
+[Unit]
+Description=OctoOwl Telegram Bot - Football Predictions
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=octoowl
+Group=octoowl
+WorkingDirectory=/opt/octoowl
+
+# Environment
+Environment="PATH=/opt/octoowl/venv/bin:/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=/opt/octoowl/.env
+
+# Execution
+ExecStartPre=/usr/bin/sleep 5
+ExecStart=/opt/octoowl/venv/bin/python -m bot.main
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Restart policy
+Restart=always
+RestartSec=10
+StartLimitInterval=300
+StartLimitBurst=5
+
+# Security settings
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/octoowl/logs /opt/octoowl/cache /opt/octoowl/data
+
+# Resource limits
+LimitNOFILE=65536
+MemoryLimit=512M
+CPUQuota=50%
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=octoowl
+
+# Graceful shutdown
+TimeoutStopSec=30
+KillMode=mixed
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

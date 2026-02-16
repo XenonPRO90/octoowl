@@ -1,0 +1,9 @@
+# Core dependencies only
+python-dotenv==1.0.0
+aiogram==3.3.0
+aiohttp==3.9.1
+redis==5.0.1
+pytz==2023.3
+
+# Image processing
+Pillow==10.1.0

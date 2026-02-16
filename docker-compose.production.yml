@@ -1,0 +1,158 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: octoowl_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-octoowl}
+      POSTGRES_USER: ${POSTGRES_USER:-octoowl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-octoowl_password}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups/postgres:/backups
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-octoowl}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - octoowl_network
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: octoowl_redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./backups/redis:/backups
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-}
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - octoowl_network
+
+  # OctoOwl Telegram Bot
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: octoowl_bot
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - TZ=${TZ:-UTC}
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./logs:/app/logs
+      - ./cache:/app/cache
+      - ./data:/app/data
+      - ./backups:/app/backups
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import sys; sys.exit(0)'"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    networks:
+      - octoowl_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Management API Server (optional)
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: octoowl_api
+    command: ["python", "-m", "bot.management.api_server"]
+    depends_on:
+      - bot
+    env_file:
+      - .env
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - ./logs:/app/logs
+      - ./cache:/app/cache
+      - ./data:/app/data
+    restart: unless-stopped
+    networks:
+      - octoowl_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Prometheus Exporter for Monitoring (optional)
+  exporter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: octoowl_exporter
+    command: ["python", "-m", "monitoring.prometheus_exporter"]
+    depends_on:
+      - bot
+    env_file:
+      - .env
+    ports:
+      - "${METRICS_PORT:-9090}:9090"
+    restart: unless-stopped
+    networks:
+      - octoowl_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Auto-updater (optional)
+  updater:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: octoowl_updater
+    command: ["python", "-m", "bot.management.auto_updater"]
+    depends_on:
+      - bot
+    env_file:
+      - .env
+    environment:
+      - UPDATE_INTERVAL=${UPDATE_INTERVAL:-3600}
+      - GIT_BRANCH=${GIT_BRANCH:-main}
+    volumes:
+      - ./logs:/app/logs
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+    networks:
+      - octoowl_network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  octoowl_network:
+    driver: bridge
